@@ -1,0 +1,23 @@
+name: Check standalone Lean modules
+on:
+  push:
+    branches: [main, verify-standalone]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Lean and Mathlib
+        uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+      - name: Check examples and axiom dependencies
+        run: |
+          set -o pipefail
+          lake build DLogReuse.Tests 2>&1 | tee lean-check.log
+          ! grep -E 'sorryAx|declaration uses .sorry.' lean-check.log
