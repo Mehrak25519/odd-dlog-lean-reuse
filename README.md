@@ -32,6 +32,21 @@ Two-pass interpolation, the sample collision argument, and the prime-power/CRT s
 
 For the first and second tools and the exact-period recipe, see [Calls.lean](examples/Calls.lean). The examples were checked with Lean 4.19.0 and pinned Mathlib against 21 original modules. See [the check instructions](#replay-the-examples). `SelectGen.extract_ok` is in the pinned main proof, but did not have a separate invocation in that 21-module test. The source files have project dependencies (e.g. `MinSolve` imports `AffineRows`; `Samples` and `Select` also import project modules). Import from the pinned checkout; the present release does not claim independent, lightweight extraction.
 
+### Mathematical case study: why the odd-characteristic adaptation is not just a radix change
+
+There are two separate obstacles: obtaining a local vanishing-order bound, and constructing the particular table for which that bound is useful. An early characteristic-three trace route illustrates the distinction. A candidate estimate of $6d+7$ for local order residues on a set given by $\operatorname{Tr}(t+c/t)=\eta$ did not by itself produce the required elliptic table: the corresponding curve is generally genus two. This is context for the change of route, **not a theorem claimed by the paper or this package**. The actual route uses two Frobenius graphs and permits removing up to two abscissae, making room for exceptional two-torsion fibers. In Lean, the abstract expansion equivalence does not establish the geometric hypotheses. In the concrete proof [`Source.graphs` and `Source.reads`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/CurveReader/Divided.lean) supply and consume the two sets of local bounds. This makes explicit which part of the recipe must be reproved when trying a different table.
+
+### The two scales in the application
+
+The multiplier in `Samples.Reads` lives in the sample group: the reader accepts each table $z\mapsto cB(z)^x$ without knowing $c$. The modular multiplier $\kappa$ instead acts on exponent coordinates in $\mathbb Z/L\mathbb Z$. In the [application bridge](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Samples.lean), `common_scale` proves that the constructed modular table has a common multiplier $\kappa$; `read_scaled` uses the reader and norm/period relations to compute the representative of $\kappa a$, not $a$; `remove_scale` uses the unit hypothesis to prove coprimality and set up cancellation in congruences. None of these steps conflates the group multiplier with the modular unit.
+
+### What each step of the primitive-vector proof buys
+
+1. `extract_span` keeps the output in the span of the input columns.
+2. For a fixed prime $\ell\mid L$, `scan_hits` says that if an enumerated coordinate witnesses nonzero reduction modulo $\ell$, the scan preserves **some** nonzero coordinate modulo $\ell$. The CRT idempotent selects the current column or the recursive output depending on which factor contains $\ell$.
+3. `survives` supplies that witness for each $\ell$: if every column died modulo $\ell$, so would every vector in its span, contradicting the primitive witness.
+4. `extract_ok` uses free rank one to make the output a multiple $r v$ of a primitive witness $v$. The preceding nonvanishing then forces $r$ to be a unit modulo $L$. Therefore the output is primitive, not necessarily a listed column and not necessarily a vector with a single unit coordinate.
+
 ### Replay the examples
 
 Use Lean 4.19.0 and Mathlib at `c44e0c8ee63ca166450922a373c7409c5d26b00b`. Check out the proof at `e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09`. In the Mathlib checkout run `lake exe cache get`. From this repository run:
