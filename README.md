@@ -1,2 +1,43 @@
-# odd-dlog-lean-reuse
-Reusable Lean interfaces, mathematical context, and checked examples from the odd-characteristic finite-field DLP proof.
+# Reusing three Lean tools from the odd-characteristic DLP proof
+
+These notes are an index and set of small examples for the [fixed proof release](https://github.com/Mehrak25519/odd-dlog-lean/tree/v1.0.0), not a duplicate proof or a newly extracted standalone Lean library. The links below pin the exact original source. The notes separate the original mathematical mechanisms from their odd-characteristic adaptation and their later Lean interfaces.
+
+## 1. Minimize a degree under affine constraints
+
+**When to reach for it.** A linear system describes all admissible numerator/denominator pairs, but an arbitrary solution need not have the degree profile you want. Maintain the entire affine solution space, not just one witness. Try forcing high coefficients to zero from the top down. The first infeasible constraint marks where the truncation must stop.
+
+**Lean entry:** [`AffineRows.State`, `project_ok`, `step_ok`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/AffineRows.lean) describe and restrict the affine space. [`AffineRows.squeeze_ok`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/MinSolve.lean) proves that the chosen feasible solution satisfies any prescribed high-coordinate truncation that some feasible solution satisfies. [`Interpolation.pass_ok`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Interpolation.lean) applies it to the denominator component. Reuse it for linearized Padé-type interpolation over a field when you can enumerate all coordinates. It does not give a general sparse solution, simultaneous minimization of numerator and denominator, or uniqueness of the optimizer.
+
+**Why the manuscript needs two passes.** The first feasible solution carries approximate radix-digit information, enough to find a shift. Multiplying the sample at each point by the corresponding base raised to the shift changes the exponent but preserves the common unknown multiplier. After shifting into a region with slack, the second pass minimizes the denominator degree. This gives exact digits only together with the local vanishing bounds, exclusion of the exceptional exact order by the divided argument, divisibility and normalization. The specific [reader](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Reader.lean) and [geometric bridge](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/CurveReader/Divided.lean) are an application, not the generic solver.
+
+## 2. Prove that relative samples generate a group
+
+**When to reach for it.** Your decoder sees a whole table only up to an unknown common multiplier. Before looking for an individually primitive sample, ask what the ratios to one anchor can distinguish.
+
+**Lean entry:** [`Samples.Reads` and `Samples.generate`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Samples.lean). If all ratios lie in a proper subgroup $H$ of the finite commutative group $J$, exponent $|H|$ with an adjusted common multiplier gives the same constant table as exponent zero. Decoding all exponents in $[0,|J|)$ for every common multiplier excludes this collision. In additive $C_8$, even samples relative to the zero anchor cannot distinguish exponents zero and four. This proves generation by the entire family, not that any one ratio generates, and says nothing about the cost of decoding. Shortened exponent ranges or restricted multipliers require a new argument. The input multiplier in $J$ is not the later common modular unit $\kappa$; the latter rescales exponent coordinates.
+
+## 3. Extract a primitive vector without factoring the modulus
+
+**When to reach for it.** A finite family spans a free rank-one submodule over a composite modulus, and different columns work on different prime-power factors. There may be no unit coordinate anywhere.
+
+**Lean entry:** [`SelectGen.extract_ok`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Select.lean). For a coordinate representative $b$ and remaining modulus $m$, take $g=\gcd(m,b^{1+\lfloor\log_2m\rfloor})$. This keeps the full powers of primes dividing $b$; the selected column works on the coprime quotient $m/g$. Continue on $g$, then stitch whole columns using CRT idempotents. The proof can reason prime by prime; the algorithm does not factor the modulus. Over $\mathbb Z/6\mathbb Z$, the columns $(2,0)$ and $(0,3)$ generate the cyclic submodule spanned by $(2,3)$. Neither coordinate of $(2,3)$ is a unit, but $2\cdot 2+3=1\pmod 6$, so the vector is primitive. Conversely, in the even submodule of $(\mathbb Z/4\mathbb Z)^2$, every two-by-two determinant vanishes, but the submodule is not free rank one. Check the actual submodule hypotheses, full coordinate enumeration and existence of a primitive witness; that proof witness is not an input to the extraction algorithm. The theorem is not a general basis selector or a runtime bound.
+
+## Supporting recipe: composing exact periods
+
+[`Assembly.Spec`, `linear_spec`, `merge_spec`, `output`](https://github.com/Mehrak25519/odd-dlog-lean/blob/e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09/src/Assembly.lean) separate the bottom-level period from the optional target solution. For example, $8x\equiv4\pmod{12}$ gives least solution 2 and period 3, whereas $8x\equiv6\pmod{12}$ has no solution and still has period 3 for the homogeneous equation. Merge only coprime component periods with this interface. Reuse the Mathlib gcd/Bézout/CRT infrastructure rather than rebuilding it.
+
+## Provenance and what can be imported today
+
+Two-pass interpolation, the sample collision argument, and the prime-power/CRT selection mechanism are already documented in [Zhang's binary-field manuscript source, pinned pre-withdrawal release](https://github.com/kzoacn/math/releases/tag/binary-dlog-v1.2) (respectively `build/interpolation.tex`, around lines 216–254 and 279–283, and `build/solution.tex`, around lines 33–50). This is attribution of recorded techniques, not a certification of the withdrawn manuscript. The [odd-characteristic paper](https://hexagonmath.org/pdf/2612.02168v2) needs its own local-order bounds for two Frobenius graphs with omissions, odd-radix carry analysis, two-torsion and boundary repairs, and a weighted incidence comparison. The abstractions above came later; their existence does not establish a historical sequence of insights.
+
+For the first and second tools and the exact-period recipe, see [Calls.lean](examples/Calls.lean). The examples were checked with Lean 4.19.0 and pinned Mathlib against 21 original modules. See [the check instructions](#replay-the-examples). `SelectGen.extract_ok` is in the pinned main proof, but did not have a separate invocation in that 21-module test. The source files have project dependencies (e.g. `MinSolve` imports `AffineRows`; `Samples` and `Select` also import project modules). Import from the pinned checkout; the present release does not claim independent, lightweight extraction.
+
+### Replay the examples
+
+Use Lean 4.19.0 and Mathlib at `c44e0c8ee63ca166450922a373c7409c5d26b00b`. Check out the proof at `e8e8e654e64bc8fc11a6c5b2d0bd7181bf12ab09`. In the Mathlib checkout run `lake exe cache get`. From this repository run:
+
+```sh
+python3 tools/check-selected.py /path/to/odd-dlog-lean /path/to/mathlib
+```
+
+Expected: `REUSE_CALLS_OK (21 original modules)`. This is a reuse check; the main theorem's full replay is separate.
