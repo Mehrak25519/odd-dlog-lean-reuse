@@ -63,7 +63,7 @@ theorem red_zero [NeZero L] {p : ℕ} (h : p ∣ L) (x : ZMod L) :
 /-- Every still relevant prime with a witness anywhere in the remaining
     list has some nonzero output coordinate modulo that prime. -/
 theorem scan_hits [NeZero L] {p : ℕ} (hp : Nat.Prime p) (h : p ∣ L)
-    (m : ℕ) (hm : 0<m) (hd : p ∣ m) (t : List (Vec L A × A))
+    (m : ℕ) (hm : 0 < m) (hd : p ∣ m) (t : List (Vec L A × A))
     (hits : ∃ u ∈ t, red h (u.1 u.2) ≠ 0) :
     ∃ a, red h (scan m t a) ≠ 0 := by
   induction t generalizing m with
